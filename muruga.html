@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Personal Finance Chatbot — Demo</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#9aa4b2; --accent:#4f9bf3; --glass: rgba(255,255,255,0.03);
+      --success:#10b981; --danger:#ef4444; --panel:#081025;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#071022 0%, #071833 100%);color:#e6eef8;min-block-size:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .app{inline-size:100%;max-inline-size:1100px;background:var(--card);border-radius:14px;overflow:hidden;display:grid;grid-template-columns:320px 1fr;box-shadow:0 8px 30px rgba(2,6,23,.7)}
+    .sidebar{padding:20px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);min-block-size:480px}
+    .brand{font-weight:700;font-size:18px;margin-block-end:14px;display:flex;align-items:center;gap:10px}
+    .logo{inline-size:36px;block-size:36px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#7bd3ff);display:inline-flex;align-items:center;justify-content:center;color:#012; font-weight:800}
+    .muted{color:var(--muted);font-size:13px}
+    .quick-actions{margin-block-start:18px;display:flex;flex-direction:column;gap:8px}
+    .btn{background:var(--glass);border:1px solid rgba(255,255,255,0.03);padding:9px 12px;border-radius:10px;cursor:pointer;color:inherit;font-weight:600;font-size:13px}
+    .btn.small{padding:6px 8px;font-size:12px}
+    .stats{margin-block-start:18px;padding:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);border-radius:10px}
+    .stat-row{display:flex;justify-content:space-between;margin-block-end:8px}
+    .chat-area{display:flex;flex-direction:column;block-size:640px}
+    .messages{flex:1;padding:24px;overflow:auto;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent)}
+    .msg{max-inline-size:72%;margin-block-end:12px;padding:12px 14px;border-radius:12px;background:var(--panel);}
+    .msg.user{margin-inline-start:auto;background:linear-gradient(180deg, rgba(79,155,243,0.12), rgba(79,155,243,0.06));border:1px solid rgba(79,155,243,0.08);color:#eaf6ff}
+    .msg.bot{background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.02)}
+    .input-row{display:flex;padding:16px;border-block-start:1px solid rgba(255,255,255,0.02);gap:8px}
+    .input{flex:1;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .mini{font-size:12px;color:var(--muted)}
+    .expenses-list{margin-block-start:12px;max-block-size:180px;overflow:auto}
+    .expense{display:flex;justify-content:space-between;padding:8px;border-radius:8px;background:rgba(255,255,255,0.01);margin-block-end:8px}
+    .tag{font-size:12px;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,0.02)}
+    .footer-note{font-size:12px;color:var(--muted);margin-block-start:12px}
+    @media (max-inline-size:880px){.app{grid-template-columns:1fr} .sidebar{display:none}}
+  </style>
+</head>
+<body>
+  <div class="app" role="application">
+    <aside class="sidebar" aria-label="controls">
+      <div class="brand"><div class="logo">PF</div> Personal Finance Bot</div>
+      <div class="muted">A local demo chatbot: budgeting, expense tracking, savings tips & calculators.</div>
+
+      <div class="quick-actions">
+        <button class="btn" id="btn-add-expense">+ Add expense</button>
+        <button class="btn" id="btn-add-income">+ Add income</button>
+        <button class="btn" id="btn-show-summary">View monthly summary</button>
+        <button class="btn" id="btn-clear-data">Clear stored data</button>
+      </div>
+
+      <div class="stats" aria-live="polite">
+        <div class="stat-row"><div class="mini">Balance</div><div id="stat-balance">₹0</div></div>
+        <div class="stat-row"><div class="mini">Income (this month)</div><div id="stat-income">₹0</div></div>
+        <div class="stat-row"><div class="mini">Expenses (this month)</div><div id="stat-expenses">₹0</div></div>
+        <div class="expenses-list" id="expenses-list" aria-label="recent expenses"></div>
+        <div class="footer-note">Tip: Try messages like: "I spent ₹1200 on groceries" or "how much can I save if I cut subscriptions by ₹500/month?"</div>
+      </div>
+    </aside>
+
+    <main class="chat-area" aria-label="chat area">
+      <div style="padding:18px;border-block-end:1px solid rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <div style="font-weight:700">Personal Finance Assistant</div>
+          <div class="mini">Local demo — runs fully in your browser</div>
+        </div>
+        <div class="mini">Data stored locally in your browser</div>
+      </div>
+
+      <div class="messages" id="messages" role="log" aria-live="polite"></div>
+
+      <div class="input-row">
+        <input id="input" class="input" placeholder="Ask: 'How much did I spend on food this month?' or type 'add expense'" autocomplete="off" />
+        <select id="quick" class="btn small" style="inline-size:160px">
+          <option value="">Quick examples...</option>
+          <option>Show monthly summary</option>
+          <option>Add expense ₹500 groceries</option>
+          <option>Set savings goal ₹10000</option>
+          <option>How much can I save cutting ₹200/month</option>
+        </select>
+        <button id="send" class="btn">Send</button>
+      </div>
+    </main>
+  </div>
+
+<script>
+// Simple personal finance chatbot demo (single-file)
+// Features:
+// - Keyword-based NLU to add expenses/income
+// - Basic monthly summary & savings estimation
+// - Persists data to localStorage
+
+const $ = id => document.getElementById(id);
+const messages = $('messages');
+const input = $('input');
+const quick = $('quick');
+
+let state = {
+  transactions: JSON.parse(localStorage.getItem('pf_transactions')||'[]'),
+  savingsGoal: Number(localStorage.getItem('pf_savings_goal')||0)
+};
+
+function saveState(){
+  localStorage.setItem('pf_transactions', JSON.stringify(state.transactions));
+  localStorage.setItem('pf_savings_goal', String(state.savingsGoal));
+  renderStats();
+}
+
+function formatAmt(n){return '₹'+Number(n).toLocaleString('en-IN')}
+
+function nowISO(){return new Date().toISOString()}
+
+function addTransaction({amount,category='Misc',type='expense',note=''}){
+  const t={id:Date.now(),amount:Math.round(amount),category,type,note,date:nowISO()};
+  state.transactions.push(t); saveState(); renderExpenses(); return t;
+}
+
+function parseMessage(text){
+  // naive parsing: detect add expense/income, amounts, categories
+  const lower = text.toLowerCase();
+  const amountMatch = text.replace(',','').match(/\b(?:rs|inr|₹)?\s*([0-9]+(?:\.[0-9]+)?)\b/); // finds numbers
+  const num = amountMatch ? parseFloat(amountMatch[1]) : null;
+
+  // intents
+  if(/add expense|i spent|spent|expense/.test(lower) && num){
+    // category guess
+    const cats=['groceries','food','rent','entertainment','bills','transport','shopping','subscriptions'];
+    let category = 'Misc';
+    for(const c of cats) if(lower.includes(c)) {category = c; break}
+    return {intent:'add_expense', amount: num, category, note:text};
+  }
+  if(/add income|salary|got paid|income/.test(lower) && num){
+    return {intent:'add_income', amount: num, category:'Income', note:text};
+  }
+  if(/summary|how much did i spend|monthly summary|this month/.test(lower)){
+    return {intent:'summary'}
+  }
+  if(/save|savings goal/.test(lower) && num){
+    return {intent:'set_goal', amount:num}
+  }
+  if(/cut|reduce|how much can i save|if i cut/.test(lower) && num){
+    return {intent:'estimate_cut', amount:num}
+  }
+  if(/clear data/.test(lower)) return {intent:'clear'}
+
+  return {intent:'unknown'}
+}
+
+function botReply(text, opts={}){
+  const el = document.createElement('div'); el.className='msg bot'; el.textContent = text; messages.appendChild(el); messages.scrollTop = messages.scrollHeight;
+}
+
+function userReply(text){
+  const el = document.createElement('div'); el.className='msg user'; el.textContent = text; messages.appendChild(el); messages.scrollTop = messages.scrollHeight;
+}
+
+function handleInput(raw){
+  if(!raw) return;
+  userReply(raw);
+  const parsed = parseMessage(raw);
+  switch(parsed.intent){
+    case 'add_expense':{
+      const t = addTransaction({amount:parsed.amount,category:parsed.category,type:'expense',note:parsed.note});
+      botReply(`Recorded expense ${formatAmt(t.amount)} — ${t.category}.`);
+      break;
+    }
+    case 'add_income':{
+      const t = addTransaction({amount:parsed.amount,category:parsed.category,type:'income',note:parsed.note});
+      botReply(`Added income ${formatAmt(t.amount)}.`);
+      break;
+    }
+    case 'summary':{
+      const summary = makeSummary();
+      botReply(summary);
+      break;
+    }
+    case 'set_goal':{
+      state.savingsGoal = parsed.amount; saveState();
+      botReply(`Savings goal set to ${formatAmt(parsed.amount)}. I will remind you when you ask for a summary.`);
+      break;
+    }
+    case 'estimate_cut':{
+      const potential = estimateCut(parsed.amount);
+      botReply(`If you cut ${formatAmt(parsed.amount)} per month, you'd save ${formatAmt(potential)} in a year.`);
+      break;
+    }
+    case 'clear':{
+      state.transactions = []; state.savingsGoal = 0; saveState(); renderExpenses(); botReply('Cleared all stored data.');
+      break;
+    }
+    default:
+      botReply("I didn't quite get that. You can say: 'I spent ₹200 on groceries' or 'show monthly summary'.");
+  }
+}
+
+function estimateCut(monthly){
+  return monthly * 12;
+}
+
+function makeSummary(){
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const tx = state.transactions.filter(t=> new Date(t.date) >= monthStart);
+  const income = tx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const expenses = tx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  const byCat = {};
+  tx.filter(t=>t.type==='expense').forEach(t=>{byCat[t.category]= (byCat[t.category]||0)+t.amount});
+  let catLines = Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([c,a])=>`• ${c}: ${formatAmt(a)}`).join('\n') || 'No recorded expenses.';
+  const goalLine = state.savingsGoal ? `Savings goal: ${formatAmt(state.savingsGoal)}.` : 'No savings goal set.';
+  return `Summary for ${now.toLocaleString('default', {month:'long', year:'numeric'})}:\nIncome: ${formatAmt(income)}\nExpenses: ${formatAmt(expenses)}\nNet: ${formatAmt(income - expenses)}\n\nTop categories:\n${catLines}\n\n${goalLine}`;
+}
+
+function renderStats(){
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const tx = state.transactions.filter(t=> new Date(t.date) >= monthStart);
+  const income = tx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const expenses = tx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  $('stat-income').textContent = formatAmt(income);
+  $('stat-expenses').textContent = formatAmt(expenses);
+  $('stat-balance').textContent = formatAmt(income - expenses);
+}
+
+function renderExpenses(){
+  const list = $('expenses-list'); list.innerHTML='';
+  const recent = [...state.transactions].slice(-8).reverse();
+  for(const t of recent){
+    const el = document.createElement('div'); el.className='expense';
+    el.innerHTML = `<div><div style=\"font-weight:700\">${t.category}</div><div class=\"mini\">${new Date(t.date).toLocaleString()}${t.note?(' — '+t.note):''}</div></div><div style=\"text-align:right\"><div style=\"font-weight:700\">${formatAmt(t.amount)}</div><div class=\"mini\">${t.type}</div></div>`;
+    list.appendChild(el);
+  }
+  renderStats();
+}
+
+// UI wiring
+$('send').addEventListener('click', ()=>{ handleInput(input.value.trim()); input.value=''; input.focus(); });
+input.addEventListener('keydown', (e)=>{ if(e.key==='Enter') { e.preventDefault(); $('send').click(); } });
+quick.addEventListener('change', ()=>{ if(quick.value) { input.value = quick.value; quick.selectedIndex=0; } });
+
+$('btn-add-expense').addEventListener('click', ()=>{
+  const amt = prompt('Expense amount (numbers only, e.g. 2500)'); if(!amt) return;
+  const cat = prompt('Category (food, rent, groceries, etc.)','groceries')||'Misc';
+  addTransaction({amount: Number(amt),category: cat,type:'expense',note:'added via UI'});
+  botReply(`Recorded expense ${formatAmt(amt)} — ${cat}.`);
+});
+$('btn-add-income').addEventListener('click', ()=>{
+  const amt = prompt('Income amount (numbers only, e.g. 30000)'); if(!amt) return;
+  addTransaction({amount: Number(amt),category:'Income',type:'income',note:'added via UI'});
+  botReply(`Added income ${formatAmt(amt)}.`);
+});
+$('btn-show-summary').addEventListener('click', ()=>{ botReply(makeSummary()); });
+$('btn-clear-data').addEventListener('click', ()=>{ if(confirm('Clear all stored transactions?')){ state.transactions=[]; state.savingsGoal=0; saveState(); renderExpenses(); botReply('All data cleared.'); }});
+
+// small onboarding messages
+function boot(){
+  if(!localStorage.getItem('pf_welcomed')){
+    botReply('Hi — I am your Personal Finance Assistant. I can track expenses, set a savings goal, and give quick summaries. Try: "I spent ₹450 on groceries".');
+    localStorage.setItem('pf_welcomed','1');
+  }
+  renderExpenses();
+}
+
+boot();
+
+</script>
+</body>
+</html>
